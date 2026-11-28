@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L3 K15 SERVER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#050505;color:white;font-family:Arial}
+.app{max-width:850px;margin:20px auto;padding:20px;background:#090909;border:1px solid #ff2525;box-shadow:0 0 12px #ff252555}
+h2{text-align:center;letter-spacing:3px;text-shadow:0 0 10px red}
+.sub{text-align:center;color:#ff3333;font-size:12px;letter-spacing:3px}
+.tabs{display:flex;gap:8px;margin:20px 0}
+.tab{flex:1;padding:14px;background:#111;color:white;border:1px solid #555;cursor:pointer}
+.tab.active{border:1px solid red;background:#250707;box-shadow:0 0 10px #ff252555}
+.panel{display:none}
+.panel.active{display:block}
+label{display:block;margin:16px 0 8px;font-weight:bold}
+textarea{width:100%;height:220px;background:#030303;color:white;border:1px solid #ff2525;padding:13px;resize:vertical;font-size:13px;outline:none}
+textarea:focus{border-color:white;box-shadow:0 0 10px #ffffff55}
+select,button{width:100%;padding:13px;margin-top:10px;background:#100707;color:white;border:1px solid #ff2525}
+button{font-weight:bold;cursor:pointer;letter-spacing:1px}
+button:active{background:#ff2525}
+.secondary{border-color:white;background:#080808}
+.info{text-align:center;color:#aaa;font-size:12px;margin:10px}
+#status{text-align:center;padding:13px;color:white;text-shadow:0 0 8px red}
+.footer{text-align:center;color:#ff3333;font-size:11px;letter-spacing:2px;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="app">
+<h2>L3 K15 SERVER</h2>
+<div class="sub">PY ENCRYPTOR & DECRYPTOR</div>
+
+<div class="tabs">
+<button class="tab active" onclick="switchTab('enc',this)">🔒 MÃ HÓA</button>
+<button class="tab" onclick="switchTab('dec',this)">🔓 GIẢI MÃ</button>
+</div>
+
+<div id="enc" class="panel active">
+<label>PYTHON SOURCE CODE</label>
+<textarea id="source" placeholder="Dán code Python vào đây..."></textarea>
+
+<label>ENCRYPTION LEVEL</label>
+<select id="layers">
+<option value="3">ULTIMATE - 3 LAYERS</option>
+<option value="5">EXTREME - 5 LAYERS</option>
+<option value="8">EXTREME+ - 8 LAYERS</option>
+<option value="12">MAXIMUM - 12 LAYERS</option>
+</select>
+
+<button onclick="encryptPython()">⚡ START ENCRYPT</button>
+
+<label>ENCRYPTED OUTPUT</label>
+<textarea id="encrypted" placeholder="Kết quả mã hóa..."></textarea>
+<div class="info" id="encCount">0 CHARACTERS</div>
+<button onclick="copyText('encrypted')">COPY ENCRYPTED</button>
+<button class="secondary" onclick="downloadText('encrypted','L3_K15_SERVER.py')">DOWNLOAD PY</button>
+</div>
+
+<div id="dec" class="panel">
+<label>INPUT ENCODED TEXT</label>
+<textarea id="inputDecode" placeholder="Dán code hoặc dữ liệu cần giải mã..."></textarea>
+
+<label>DECODE MODE</label>
+<select id="decodeMode">
+<option value="auto">AUTO DETECT</option>
+<option value="base64">BASE64</option>
+<option value="hex">HEX</option>
+<option value="url">URL DECODE</option>
+<option value="rot13">ROT13</option>
+<option value="l3">L3 K15 PYTHON</option>
+</select>
+
+<button onclick="decodeText()">🔓 START DECODE</button>
+
+<label>DECODED OUTPUT</label>
+<textarea id="decoded" placeholder="Code sau giải mã..."></textarea>
+<div class="info" id="decInfo">READY</div>
+<button onclick="copyText('decoded')">COPY DECODED</button>
+<button class="secondary" onclick="downloadText('decoded','decoded.py')">DOWNLOAD RESULT</button>
+</div>
+
+<button class="secondary" onclick="clearAll()">CLEAR ALL</button>
+<div id="status">L3 K15 SERVER READY</div>
+<div class="footer">© L3 K15 SERVER - ALL RIGHTS RESERVED</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const te=new TextEncoder();
+const td=new TextDecoder();
+
+function switchTab(id,btn){
+ document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+ $(id).classList.add("active");
+ btn.classList.add("active");
+}
+
+function randBytes(n){
+ return crypto.getRandomValues(new Uint8Array(n));
+}
+function randName(){
+ return "_"+Array.from(randBytes(12)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function xor(data,key){
+ return Uint8Array.from(data,(v,i)=>v^key[i%key.length]);
+}
+function b64(data){
+ let s="";
+ for(let i=0;i<data.length;i+=8192)
+  s+=String.fromCharCode(...data.subarray(i,i+8192));
+ return btoa(s);
+}
+function unb64(s){
+ const raw=atob(s);
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function compress(data){
+ const stream=new Blob([data]).stream().pipeThrough(new CompressionStream("deflate"));
+ return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function decompress(data){
+ const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"));
+ return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function chunks(str){
+ const a=[];
+ for(let i=0;i<str.length;i+=35)a.push([i,str.slice(i,i+35)]);
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a.map(x=>`(${x[0]},${JSON.stringify(x[1])})`).join(",\n");
+}
+
+async function encryptPython(){
+ try{
+  const source=$("source").value;
+  if(!source.trim())throw Error("Chưa nhập Python");
+
+  $("status").textContent="ENCRYPTING...";
+  const layers=Number($("layers").value);
+  let data=await compress(te.encode(source));
+  const keys=[];
+
+  for(let i=0;i<layers;i++){
+   const key=randBytes(32);
+   keys.push(Array.from(key).map(x=>x.toString(16).padStart(2,"0")).join(""));
+   data=xor(data,key);
+  }
+
+  const A=randName(),B=randName(),C=randName(),D=randName();
+  const keyList=keys.map(JSON.stringify).join(",");
+
+  const output=`# L3 K15 SERVER
+# COPYRIGHT © L3 K15 SERVER
+import base64 as ${A}
+import zlib as ${B}
+
+${C} = [
+${chunks(b64(data))}
+]
+
+${D} = "".join(x[1] for x in sorted(${C}))
+
+${A}_keys = [${keyList}]
+${A}_data = ${A}.b64decode(${D})
+
+for ${A}_key in reversed(${A}_keys):
+    ${A}_key = bytes.fromhex(${A}_key)
+    ${A}_data = bytes(
+        ${A}_byte ^ ${A}_key[${A}_index % len(${A}_key)]
+        for ${A}_index, ${A}_byte in enumerate(${A}_data)
+    )
+
+exec(compile(
+    ${B}.decompress(${A}_data).decode("utf-8"),
+    "<L3 K15 SERVER>",
+    "exec"
+))
+`;
+
+  $("encrypted").value=output;
+  $("encCount").textContent=output.length.toLocaleString()+" CHARACTERS";
+  $("status").textContent="ENCRYPT SUCCESS";
+ }catch(e){$("status").textContent="ERROR: "+e.message}
+}
+
+function rot13(s){
+ return s.replace(/[a-zA-Z]/g,c=>{
+  const n=c<="Z"?65:97;
+  return String.fromCharCode((c.charCodeAt(0)-n+13)%26+n);
+ });
+}
+function fromHex(s){
+ const clean=s.replace(/\s+/g,"");
+ if(!/^(?:[0-9a-fA-F]{2})+$/.test(clean))throw Error("Hex không hợp lệ");
+ return td.decode(Uint8Array.from(clean.match(/../g),x=>parseInt(x,16)));
+}
+function fromB64(s){
+ const clean=s.replace(/\s/g,"");
+ if(!/^[A-Za-z0-9+/]*={0,2}$/.test(clean))throw Error("Base64 không hợp lệ");
+ return td.decode(unb64(clean));
+}
+
+async function decodeL3(code){
+ const payload=code.match(/=\s*\[\s*([\s\S]*?)\s*\]\s*\n\s*_[\w]+\s*=/);
+ const keysMatch=code.match(/_keys\s*=\s*\[([^\]]*)\]/);
+ if(!payload||!keysMatch)throw Error("Không nhận diện được định dạng L3 K15");
+
+ const pieces=[...payload[1].matchAll(/\((\d+),\s*["']([^"']*)["']\)/g)];
+ if(!pieces.length)throw Error("Không tìm thấy dữ liệu");
+
+ const text=pieces.sort((a,b)=>Number(a[1])-Number(b[1])).map(x=>x[2]).join("");
+ const keys=[...keysMatch[1].matchAll(/["']([0-9a-fA-F]+)["']/g)].map(x=>x[1]);
+
+ let data=unb64(text);
+ for(const hex of keys.reverse()){
+  const key=Uint8Array.from(hex.match(/../g),x=>parseInt(x,16));
+  data=xor(data,key);
+ }
+ return td.decode(await decompress(data));
+}
+
+async function decodeText(){
+ try{
+  let input=$("inputDecode").value.trim();
+  if(!input)throw Error("Chưa nhập dữ liệu");
+
+  $("status").textContent="DECODING...";
+  const mode=$("decodeMode").value;
+  let result;
+
+  if(mode==="l3")result=await decodeL3(input);
+  else if(mode==="base64")result=fromB64(input);
+  else if(mode==="hex")result=fromHex(input);
+  else if(mode==="url")result=decodeURIComponent(input.replace(/\+/g," "));
+  else if(mode==="rot13")result=rot13(input);
+  else{
+   if(input.includes("L3 K15 SERVER")&&input.includes("_keys =")){
+    result=await decodeL3(input);
+   }else{
+    try{result=fromB64(input)}
+    catch(e){
+     try{result=fromHex(input)}
+     catch(e2){
+      try{result=decodeURIComponent(input)}
+      catch(e3){result=rot13(input)}
+     }
+    }
+   }
+  }
+
+  $("decoded").value=result;
+  $("decInfo").textContent="DECODE SUCCESS";
+  $("status").textContent="DECODE SUCCESS";
+ }catch(e){
+  $("decInfo").textContent="FAILED";
+  $("status").textContent="DECODE ERROR: "+e.message;
+ }
+}
+
+async function copyText(id){
+ try{
+  await navigator.clipboard.writeText($(id).value);
+  $("status").textContent="COPIED!";
+ }catch(e){$("status").textContent="COPY FAILED"}
+}
+function downloadText(id,name){
+ const content=$(id).value;
+ if(!content)return $("status").textContent="NO OUTPUT";
+ const blob=new Blob([content],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+ $("status").textContent="DOWNLOAD STARTED";
+}
+function clearAll(){
+ ["source","encrypted","inputDecode","decoded"].forEach(id=>$(id).value="");
+ $("encCount").textContent="0 CHARACTERS";
+ $("decInfo").textContent="READY";
+ $("status").textContent="CLEARED";
+}
+</script>
+</body>
+</html>
